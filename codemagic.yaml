@@ -6,8 +6,9 @@ workflows:
     integrations:
       app_store_connect: Codemagic Key
     environment:
-      groups:
-        - signing
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.kaan.sudokusolver
       vars:
         XCODE_SCHEME: "App"
       node: 22
@@ -29,10 +30,6 @@ workflows:
           npx cap sync ios
       - name: Set up code signing
         script: |
-          # The certificate's private key lives in the "signing" group; the profile is fetched or created from it.
-          keychain initialize
-          app-store-connect fetch-signing-files "com.kaan.sudokusolver" --type IOS_APP_STORE --certificate-key @env:CERTIFICATE_PRIVATE_KEY --create
-          keychain add-certificates
           xcode-project use-profiles
       - name: Increment build number
         script: |
