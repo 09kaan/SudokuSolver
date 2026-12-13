@@ -1,6 +1,8 @@
 /**
  * OCR Engine — Tesseract.js digit recognition
  */
+import { t } from './i18n.js';
+
 export class OCREngine {
   constructor() {
     this.worker = null;
@@ -14,7 +16,7 @@ export class OCREngine {
       throw new Error('Tesseract.js is not loaded.');
     }
 
-    if (onProgress) onProgress('Initializing OCR engine...');
+    if (onProgress) onProgress(t('Initializing OCR engine...'));
 
     const tesseractBase = new URL('vendor/tesseract/', document.baseURI).href;
     this.worker = await Tesseract.createWorker('eng', 1, {
@@ -22,7 +24,8 @@ export class OCREngine {
       corePath: new URL('core/', tesseractBase).href,
       langPath: new URL('lang/', tesseractBase).href,
       logger: (m) => {
-        if (m.status && onProgress) onProgress(m.status);
+        // Tesseract's own status words are English only; show one translated line instead.
+        if (m.status && onProgress) onProgress(t('Initializing OCR engine...'));
       },
     });
 
@@ -32,7 +35,7 @@ export class OCREngine {
     });
 
     this.ready = true;
-    if (onProgress) onProgress('OCR engine ready.');
+    if (onProgress) onProgress(t('OCR engine ready.'));
   }
 
   /**
@@ -54,7 +57,7 @@ export class OCREngine {
         processed++;
 
         if (onProgress) {
-          onProgress(`Recognizing digit ${processed}/${total}...`);
+          onProgress(t('Recognizing digit {done}/{total}...', { done: processed, total }));
         }
 
         try {

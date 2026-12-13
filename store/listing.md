@@ -15,6 +15,7 @@ scanner,camera,photo,hint,puzzle,daily,brain,logic,number,game,classic,teach,ste
 - Your game is now saved: close the app and continue later
 - New Daily Puzzle with a streak counter
 - Statistics: solved games and best times for each level
+- Turkish language: the app follows your phone's language, and you can switch on the home screen
 
 **Description:**
 
@@ -43,3 +44,50 @@ TRACK YOUR PROGRESS
 NO ACCOUNT NEEDED
 - No sign-up, no login
 - Scanned photos are processed on your device
+
+---
+
+# Türkçe sayfa (sürüm 1.1)
+
+**Ad:** SudokuAI - Akıllı Çözücü
+**Alt başlık:** Tara, Çöz, İpuçlarıyla Öğren
+
+**Tanıtım metni:**
+Sudoku'nun fotoğrafını çek, mantığını adım adım anlatan ipuçlarıyla çöz. Dört seviye ve her gün ücretsiz bir bulmaca. Oyunun otomatik kaydedilir.
+
+**Anahtar kelimeler:**
+tarayıcı,kamera,fotoğraf,ipucu,bulmaca,günlük,zeka,mantık,rakam,oyun,klasik,çözücü,öğren,beyin
+
+**1.1'deki yenilikler:**
+- Oyunun artık kaydediliyor: uygulamayı kapat, sonra kaldığın yerden devam et
+- Yeni Günün Bulmacası ve günlük seri sayacı
+- İstatistikler: her seviye için çözülen oyunlar ve en iyi süreler
+- Türkçe dil desteği: uygulama telefonunun dilini izler, ana ekrandan değiştirebilirsin
+
+**Açıklama:**
+
+Gazetedeki ya da bulmaca kitabındaki bir Sudoku'da mı takıldın? Fotoğrafını çek, SudokuAI tabloyu senin için okusun. Sonra her adımı açıklayan ipuçlarıyla kendin çöz ya da çözümün tamamını gör.
+
+BULMACAYI TARA
+- Basılı bir Sudoku'nun fotoğrafını çek; rakamlar telefonunda okunur
+- Başlamadan önce her rakamı kontrol edip düzeltebilirsin
+- İstersen bulmacayı elle gir
+
+ÖĞRETEN İPUÇLARI
+- Her ipucu, rakamın neden oraya geldiğini adım adım gösterir
+- Gerçek teknikleri öğren: tek aday, gizli tekli, çiftler, yönlendiren çift, X-Wing ve daha fazlası
+- İlgili hücreler tabloda işaretlenir
+
+OYNA
+- Kolay, Orta, Zor ve Uzman bulmacalar
+- Her gün yeni bir Günün Bulmacası: serini sürdür
+- Notlar (kurşun kalem işaretleri), geri al, sil ve hata sayacı
+- Oyunun otomatik kaydedilir, kaldığın yerden devam edersin
+
+İLERLEMENİ İZLE
+- Her seviye için çözülen oyunlar ve en iyi süreler
+- Günlük seri ve en uzun seri
+
+HESAP GEREKMEZ
+- Üyelik yok, giriş yok
+- Taranan fotoğraflar telefonunda işlenir

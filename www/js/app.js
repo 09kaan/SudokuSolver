@@ -8,6 +8,7 @@ import { CandidateManager } from './candidates.js';
 import { ImageProcessor } from './imageProcessor.js';
 import { OCREngine } from './ocrEngine.js';
 import { PuzzleLibrary } from './puzzles.js';
+import { t, L, lang, setLang, cellName, tech } from './i18n.js';
 import {
   DIFFICULTIES, saveGame, loadGame, clearGame, loadStats, recordStart, recordWin,
   currentStreak, formatTime, localDay, dayDistance,
@@ -43,6 +44,7 @@ class App {
     // Track player moves for undo
     this.gridUI.onCellChange = (r, c, val, oldVal) => this._onPlayerMove(r, c, val, oldVal);
 
+    this._applyStaticText();
     this._bindEvents();
     this._updateUI();
     this._renderHome();
@@ -113,6 +115,11 @@ class App {
     document.getElementById('btn-continue').addEventListener('click', () => this._resumeGame());
     document.getElementById('btn-daily').addEventListener('click', () => this._startGame('medium', { daily: true }));
     document.getElementById('btn-stats').addEventListener('click', () => this._showStats());
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      setLang(lang() === 'tr' ? 'en' : 'tr');
+      this._applyStaticText();
+      this._renderHome();
+    });
     document.getElementById('stats-close').addEventListener('click', () => {
       document.getElementById('stats-modal').classList.add('hidden');
     });
@@ -127,11 +134,11 @@ class App {
   /* ── Image Handling ─────────────────────────── */
   async _handleImage(file) {
     if (!file.type.startsWith('image/')) {
-      this._showToast('Please upload an image file.', 'error');
+      this._showToast(t('Please upload an image file.'), 'error');
       return;
     }
 
-    this._showLoading('Loading image...');
+    this._showLoading(t('Loading image...'));
 
     const img = new Image();
     img.onload = async () => {
@@ -148,20 +155,20 @@ class App {
 
       // Wait for OpenCV
       if (typeof cv === 'undefined') {
-        this._showLoading('Waiting for OpenCV.js to load...');
+        this._showLoading(t('Waiting for OpenCV.js to load...'));
         await this._waitForOpenCV();
       }
 
-      this._showLoading('Detecting Sudoku grid...');
+      this._showLoading(t('Detecting Sudoku grid...'));
       const result = await this.imageProcessor.process(canvas);
 
       if (!result.success) {
         this._hideLoading();
-        this._showToast('Could not detect grid: ' + result.error, 'error');
+        this._showToast(t('Could not detect grid: {error}', { error: result.error }), 'error');
         return;
       }
 
-      this._showLoading('Recognizing digits...');
+      this._showLoading(t('Recognizing digits...'));
       const { grid, confidences } = await this.ocrEngine.recognizeGrid(result.cells, (msg) => {
         this._showLoading(msg);
       });
@@ -194,7 +201,7 @@ class App {
       if (btn) {
         btn.classList.remove('hidden');
         btn.querySelector('.tool-icon').textContent = '✅';
-        btn.querySelector('.tool-label').textContent = 'Confirm';
+        btn.querySelector('.tool-label').textContent = t('Confirm');
         btn.classList.add('active');
       }
 
@@ -202,17 +209,17 @@ class App {
         // Highlight uncertain cells
         this.gridUI.highlightCells(uncertainHighlights);
         this._showToast(
-          `Found ${totalDigits} digits (${uncertainCount} uncertain — highlighted in orange). Tap any cell to correct, then press Confirm.`,
+          t('Found {total} digits ({uncertain} uncertain, highlighted in orange). Tap any cell to correct, then press Confirm.', { total: totalDigits, uncertain: uncertainCount }),
           'info'
         );
       } else {
-        this._showToast(`Found ${totalDigits} digits. Tap any cell to correct, then press Confirm.`, 'success');
+        this._showToast(t('Found {total} digits. Tap any cell to correct, then press Confirm.', { total: totalDigits }), 'success');
       }
     };
 
     img.onerror = () => {
       this._hideLoading();
-      this._showToast('Failed to load image.', 'error');
+      this._showToast(t('Failed to load image.'), 'error');
     };
 
     const reader = new FileReader();
@@ -249,7 +256,7 @@ class App {
     const empty = Array.from({ length: 9 }, () => Array(9).fill(0));
     this._loadPuzzle(empty);
     this._toggleEdit();
-    this._showToast('Enter the puzzle numbers by clicking on cells.', 'info');
+    this._showToast(t('Enter the puzzle numbers by clicking on cells.'), 'info');
   }
 
   /* ── Solving ────────────────────────────────── */
@@ -259,21 +266,21 @@ class App {
     // Only disable editing in solver mode, not game mode
     if (!this.gameMode) {
       this.gridUI.disableEditing();
-      document.getElementById('btn-edit-toggle').textContent = '✏️ Edit';
+      document.getElementById('btn-edit-toggle').textContent = '✏️ ' + t('Edit');
       document.getElementById('btn-edit-toggle').classList.remove('active');
     }
 
     const grid = this.gridUI.getGrid();
 
     if (this.solver.isComplete(grid)) {
-      this._showToast('🎉 Puzzle is already complete!', 'success');
+      this._showToast(t('🎉 Puzzle is already complete!'), 'success');
       return;
     }
 
     let step = this.solver.getNextStep(grid);
 
     if (!step) {
-      this._showToast('No logical hint available for this position.', 'error');
+      this._showToast(t('No logical hint available for this position.'), 'error');
       return;
     }
 
@@ -302,33 +309,35 @@ class App {
       x_wing: { label: 'X-Wing', cls: 'badge-red' },
       xy_wing: { label: 'XY-Wing', cls: 'badge-red' },
     };
-    const badge = badges[type] || { label: 'Hint', cls: 'badge-blue' };
+    const found = badges[type] || { label: 'Hint', cls: 'badge-blue' };
+    const badge = { ...found, label: tech(found.label) };
+
+    const at = cell ? cellName(cell.row + 1, cell.col + 1) : '';
 
     if (type === 'naked_single' && cell) {
       const cellHL = [{ row: cell.row, col: cell.col, color: 'info' }];
       const peerHL = highlights ? highlights.filter(h => h.color !== 'success') : [];
       return [
-        { text: `Look at <strong>R${cell.row + 1}C${cell.col + 1}</strong>. What number can go here?`, highlights: cellHL, badge },
-        { text: `All other numbers are already in its row, column, or box \u2014 only <strong>${value}</strong> is left.`, highlights: [...cellHL, ...peerHL], badge },
-        { text: `Place <strong>${value}</strong> at R${cell.row + 1}C${cell.col + 1}! \u2713`, highlights: [{ row: cell.row, col: cell.col, color: 'success' }], placeValue: true, badge },
+        { text: L(`Look at <strong>${at}</strong>. What number can go here?`, `<strong>${at}</strong> hücresine bak. Buraya hangi rakam gelebilir?`), highlights: cellHL, badge },
+        { text: L(`All other numbers are already in its row, column, or box \u2014 only <strong>${value}</strong> is left.`, `Diğer rakamların hepsi satırında, sütununda ya da kutusunda zaten var; geriye yalnız <strong>${value}</strong> kalıyor.`), highlights: [...cellHL, ...peerHL], badge },
+        { text: L(`Place <strong>${value}</strong> at ${at}! \u2713`, `${at} hücresine <strong>${value}</strong> yaz! \u2713`), highlights: [{ row: cell.row, col: cell.col, color: 'success' }], placeValue: true, badge },
       ];
     }
 
     if (type === 'hidden_single' && cell) {
-      const unitMatch = step.explanation.match(/in (Row \d+|Column \d+|Box \d+)/i);
-      const unitName = unitMatch ? unitMatch[1] : 'this unit';
+      const unitName = step.unitLabel || L('this unit', 'bu birim');
       const blockHL = highlights ? highlights.filter(h => h.color === 'info' || h.color === 'warning') : [];
       return [
-        { text: `Look at <strong>${unitName}</strong>. Where can <strong>${value}</strong> go?`, highlights: [...blockHL, { row: cell.row, col: cell.col, color: 'info' }], badge },
-        { text: `Other cells are blocked by existing <strong>${value}</strong>s nearby.`, highlights: highlights || [], badge },
-        { text: `Only place for <strong>${value}</strong> is <strong>R${cell.row + 1}C${cell.col + 1}</strong>! \u2713`, highlights: [{ row: cell.row, col: cell.col, color: 'success' }], placeValue: true, badge },
+        { text: L(`Look at <strong>${unitName}</strong>. Where can <strong>${value}</strong> go?`, `<strong>${unitName}</strong> bölümüne bak. <strong>${value}</strong> nereye gelebilir?`), highlights: [...blockHL, { row: cell.row, col: cell.col, color: 'info' }], badge },
+        { text: L(`Other cells are blocked by existing <strong>${value}</strong>s nearby.`, `Diğer hücreler, yakındaki <strong>${value}</strong> rakamları yüzünden engelli.`), highlights: highlights || [], badge },
+        { text: L(`Only place for <strong>${value}</strong> is <strong>${at}</strong>! \u2713`, `<strong>${value}</strong> için tek yer <strong>${at}</strong>! \u2713`), highlights: [{ row: cell.row, col: cell.col, color: 'success' }], placeValue: true, badge },
       ];
     }
 
     if ((type === 'pointing_pair' || type === 'box_line_reduction') && highlights) {
       const primaryHL = highlights.filter(h => h.color === 'primary');
       return [
-        { text: `Look at the highlighted cells in the box.`, highlights: primaryHL, badge },
+        { text: t('Look at the highlighted cells in the box.'), highlights: primaryHL, badge },
         { text: step.explanation, highlights, applyElimination: true, badge },
       ];
     }
@@ -385,7 +394,7 @@ class App {
         if (this.gameMode && this.solution && this._isCorrect(g)) {
           this._finishWin();
         } else {
-          setTimeout(() => { this._showToast('🎉 Puzzle solved!', 'success'); }, 500);
+          setTimeout(() => { this._showToast(t('🎉 Puzzle solved!'), 'success'); }, 500);
         }
         setTimeout(() => document.getElementById('hint-panel').classList.add('hidden'), 500);
       } else {
@@ -414,7 +423,7 @@ class App {
     const solved = this.solver.solveComplete(grid);
 
     if (!solved) {
-      this._showToast('Could not solve the puzzle. It may be invalid.', 'error');
+      this._showToast(t('Could not solve the puzzle. It may be invalid.'), 'error');
       return;
     }
 
@@ -433,10 +442,10 @@ class App {
     }
 
     setTimeout(() => {
-      this._showToast('🎉 Puzzle completely solved!', 'success');
+      this._showToast(t('🎉 Puzzle completely solved!'), 'success');
       this._renderHint({
         type: 'complete',
-        explanation: '<strong>Puzzle Solved!</strong> All cells have been filled.',
+        explanation: t('<strong>Puzzle Solved!</strong> All cells have been filled.'),
       });
     }, delay + 200);
   }
@@ -457,7 +466,7 @@ class App {
     this.hintIndex = -1;
     this.solver.resetEliminations();
     this._renderHint(null);
-    this._showToast('Cleared all solved cells.', 'info');
+    this._showToast(t('Cleared all solved cells.'), 'info');
   }
 
   _newPuzzle() {
@@ -487,7 +496,7 @@ class App {
 
   /* ── Game Mode ─────────────────────────────── */
   async _startGame(difficulty, { daily = false } = {}) {
-    this._showLoading(daily ? "Loading today's puzzle..." : 'Generating puzzle...');
+    this._showLoading(daily ? t("Loading today's puzzle...") : t('Generating puzzle...'));
 
     let puzzle, solution;
     let found = false;
@@ -575,9 +584,9 @@ class App {
   }
 
   _showDifficulty() {
-    const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', scanned: 'Scanned' };
+    const labels = { easy: t('Easy'), medium: t('Medium'), hard: t('Hard'), expert: t('Expert'), scanned: t('Scanned') };
     const diffEl = document.getElementById('game-difficulty');
-    diffEl.textContent = this.isDaily ? 'Daily' : (labels[this.difficulty] || this.difficulty);
+    diffEl.textContent = this.isDaily ? t('Daily') : (labels[this.difficulty] || this.difficulty);
     diffEl.className = 'info-value info-difficulty diff-' + this.difficulty;
   }
 
@@ -606,7 +615,7 @@ class App {
   _resumeGame() {
     const saved = loadGame();
     if (!saved) {
-      this._showToast('The saved game could not be opened. Start a new one.', 'error');
+      this._showToast(t('The saved game could not be opened. Start a new one.'), 'error');
       this._renderHome();
       return;
     }
@@ -651,10 +660,25 @@ class App {
       : null;
     this._endSavedGame();
     const time = formatTime(this.timerSeconds);
-    let message = `🎉 Solved in ${time}!`;
-    if (stats?.newBest) message = `🏆 New best time: ${time}!`;
-    if (isNewDailyWin) message += ` Daily streak: ${currentStreak(stats.stats)} 🔥`;
+    let message = t('🎉 Solved in {time}!', { time });
+    if (stats?.newBest) message = t('🏆 New best time: {time}!', { time });
+    if (isNewDailyWin) message += t(' Daily streak: {streak} 🔥', { streak: currentStreak(stats.stats) });
     setTimeout(() => this._showToast(message, 'success'), 300);
+  }
+
+  /** Fixed page text marked with data-i18n (text) or data-i18n-alt (image description). */
+  _applyStaticText() {
+    document.documentElement.lang = lang();
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      if (!el.dataset.en) el.dataset.en = el.textContent.trim();
+      el.textContent = t(el.dataset.en);
+    });
+    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+      if (!el.dataset.en) el.dataset.en = el.getAttribute('alt');
+      el.setAttribute('alt', t(el.dataset.en));
+    });
+    document.getElementById('btn-lang').textContent = lang() === 'tr' ? 'English' : 'Türkçe';
+    if (this.difficulty) this._showDifficulty();
   }
 
   /* ── Home & statistics ──────────────────────── */
@@ -662,8 +686,8 @@ class App {
     const saved = loadGame();
     const cont = document.getElementById('btn-continue');
     if (saved) {
-      const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', scanned: 'Scanned' };
-      const name = saved.isDaily ? 'Daily puzzle' : (labels[saved.difficulty] || 'Puzzle');
+      const labels = { easy: t('Easy'), medium: t('Medium'), hard: t('Hard'), expert: t('Expert'), scanned: t('Scanned') };
+      const name = saved.isDaily ? t('Daily puzzle') : (labels[saved.difficulty] || t('Puzzle'));
       document.getElementById('continue-detail').textContent = `${name} · ${formatTime(saved.seconds || 0)}`;
       cont.classList.remove('hidden');
     } else {
@@ -675,23 +699,23 @@ class App {
     const doneToday = stats.daily.lastWon === today;
     const streak = currentStreak(stats, today);
     document.getElementById('daily-detail').textContent = doneToday
-      ? `Solved today · ${streak} day streak 🔥`
-      : streak > 0 ? `Keep your ${streak} day streak going` : 'A new puzzle every day';
+      ? t('Solved today · {streak} day streak 🔥', { streak })
+      : streak > 0 ? t('Keep your {streak} day streak going', { streak }) : t('A new puzzle every day');
     document.getElementById('btn-daily').classList.toggle('done', doneToday);
   }
 
   _showStats() {
     const stats = loadStats();
-    const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+    const labels = { easy: t('Easy'), medium: t('Medium'), hard: t('Hard'), expert: t('Expert') };
     const rows = DIFFICULTIES.map((d) => {
       const s = stats.byDifficulty[d];
       const best = s.bestSeconds === null ? '—' : formatTime(s.bestSeconds);
       return `<tr><td>${labels[d]}</td><td>${s.won}</td><td>${s.started}</td><td>${best}</td></tr>`;
     }).join('');
     document.getElementById('stats-table').innerHTML =
-      `<tr><th></th><th>Solved</th><th>Played</th><th>Best</th></tr>${rows}`;
+      `<tr><th></th><th>${t('Solved')}</th><th>${t('Played')}</th><th>${t('Best')}</th></tr>${rows}`;
     document.getElementById('stats-streak').textContent =
-      `Daily streak: ${currentStreak(stats)} · Best: ${stats.daily.bestStreak}`;
+      t('Daily streak: {streak} · Best: {best}', { streak: currentStreak(stats), best: stats.daily.bestStreak });
     document.getElementById('stats-modal').classList.remove('hidden');
   }
 
@@ -753,9 +777,9 @@ class App {
           this._stopTimer();
           this.gridUI.disableEditing();
           this._endSavedGame();
-          this._showToast('❌ Game Over! Too many errors.', 'error');
+          this._showToast(t('❌ Game Over! Too many errors.'), 'error');
           setTimeout(() => {
-            if (confirm('Game Over! 3 errors reached.\n\nStart a new game?')) {
+            if (confirm(t('Game Over! 3 errors reached.\n\nStart a new game?'))) {
               document.getElementById('btn-new').click();
             }
           }, 500);
@@ -840,9 +864,9 @@ class App {
     if (errorFound) {
       this.gridUI.highlightCells(highlights);
       this.errorCount += highlights.length;
-      this._showToast(`Found ${highlights.length} error(s)!`, 'error');
+      this._showToast(t('Found {count} error(s)!', { count: highlights.length }), 'error');
     } else {
-      this._showToast('✅ No errors found!', 'success');
+      this._showToast(t('✅ No errors found!'), 'success');
     }
     if (this.gameMode) this._updateGameBar();
   }
@@ -894,7 +918,7 @@ class App {
       this.gridUI.disableEditing();
       this.gridUI.lockAsOriginals();
       btn.querySelector('.tool-icon').textContent = '✏️';
-      btn.querySelector('.tool-label').textContent = 'Edit';
+      btn.querySelector('.tool-label').textContent = t('Edit');
       btn.classList.remove('active');
 
       // If coming from scan review, initialize game mode
@@ -918,12 +942,12 @@ class App {
         this._startTimer();
         this._updateGameBar();
         this._persist();
-        this._showToast('Puzzle confirmed! Good luck! 🎯', 'success');
+        this._showToast(t('Puzzle confirmed! Good luck! 🎯'), 'success');
       }
     } else {
       this.gridUI.enableEditing();
       btn.querySelector('.tool-icon').textContent = '✏️';
-      btn.querySelector('.tool-label').textContent = 'Editing...';
+      btn.querySelector('.tool-label').textContent = t('Editing...');
       btn.classList.add('active');
     }
   }
@@ -934,7 +958,7 @@ class App {
       this.notesMode = !this.notesMode;
       btn.classList.toggle('active', this.notesMode);
       if (this.notesMode) {
-        this._showToast('Notes mode ON', 'info');
+        this._showToast(t('Notes mode ON'), 'info');
       }
       this.gridUI.showCandidates(this.userNotes);
     } else {

@@ -1,3 +1,4 @@
+import { L, cellName, unitName, unitHere, tech } from './i18n.js';
 /**
  * Sudoku Solver Engine
  * Supports step-by-step solving with technique explanations
@@ -80,7 +81,7 @@ export class SudokuSolver {
     for (let r = 0; r < 9; r++)
       for (let c = 0; c < 9; c++)
         if (grid[r][c] === 0 && candidates[r][c].size === 0)
-          return { type: 'error', explanation: `No valid candidates for R${r + 1}C${c + 1}. The puzzle may be invalid.` };
+          return { type: 'error', explanation: L(`No valid candidates for ${cellName(r + 1, c + 1)}. The puzzle may be invalid.`, `${cellName(r + 1, c + 1)} için geçerli aday yok. Bulmacada bir hata olabilir.`) };
 
     let step;
 
@@ -160,7 +161,7 @@ export class SudokuSolver {
           if (grid[r][c] === 0 && solution[r][c] !== 0) {
             return {
               type: 'backtrack_hint', cell: { row: r, col: c }, value: solution[r][c],
-              explanation: `<strong>Advanced Analysis</strong>: After exhausting all logical techniques, the solver determined that R${r + 1}C${c + 1} must be <strong>${solution[r][c]}</strong>.`,
+              explanation: L(`<strong>Advanced Analysis</strong>: After exhausting all logical techniques, the solver determined that ${cellName(r + 1, c + 1)} must be <strong>${solution[r][c]}</strong>.`, `<strong>İleri Analiz</strong>: Tüm mantık teknikleri denendikten sonra ${cellName(r + 1, c + 1)} hücresinin <strong>${solution[r][c]}</strong> olması gerektiği bulundu.`),
               highlights: [{ row: r, col: c, color: 'success' }],
             };
           }
@@ -192,7 +193,7 @@ export class SudokuSolver {
           type: 'naked_single',
           cell: { row: r, col: c },
           value,
-          explanation: `<strong>Naked Single</strong> at R${r + 1}C${c + 1}: This cell can only be <strong>${value}</strong>. The digits ${allUsed.join(', ')} are already present in its row, column, or box — leaving ${value} as the only possibility.`,
+          explanation: L(`<strong>Naked Single</strong> at ${cellName(r + 1, c + 1)}: This cell can only be <strong>${value}</strong>. The digits ${allUsed.join(', ')} are already present in its row, column, or box — leaving ${value} as the only possibility.`, `${cellName(r + 1, c + 1)} hücresinde <strong>Tek Aday</strong>: Bu hücreye yalnızca <strong>${value}</strong> gelebilir. ${allUsed.join(', ')} rakamları satırında, sütununda ya da kutusunda zaten var; geriye yalnız ${value} kalıyor.`),
           highlights,
         };
       }
@@ -256,15 +257,15 @@ export class SudokuSolver {
               // Find what blocks this cell
               const blockers = [];
               for (let i = 0; i < 9; i++) {
-                if (grid[ur][i] === v) blockers.push(`R${ur + 1}C${i + 1}`);
-                if (grid[i][uc] === v) blockers.push(`R${i + 1}C${uc + 1}`);
+                if (grid[ur][i] === v) blockers.push(`${cellName(ur + 1, i + 1)}`);
+                if (grid[i][uc] === v) blockers.push(`${cellName(i + 1, uc + 1)}`);
               }
               const br2 = Math.floor(ur / 3) * 3, bc2 = Math.floor(uc / 3) * 3;
               for (let bx = br2; bx < br2 + 3; bx++)
                 for (let by = bc2; by < bc2 + 3; by++)
-                  if (grid[bx][by] === v) blockers.push(`R${bx + 1}C${by + 1}`);
+                  if (grid[bx][by] === v) blockers.push(`${cellName(bx + 1, by + 1)}`);
               const unique = [...new Set(blockers)];
-              if (unique.length > 0) blockedDetails.push(`R${ur + 1}C${uc + 1} blocked by ${unique[0]}`);
+              if (unique.length > 0) blockedDetails.push(L(`${cellName(ur + 1, uc + 1)} blocked by ${unique[0]}`, `${cellName(ur + 1, uc + 1)}, ${unique[0]} yüzünden engelli`));
             }
           }
 
@@ -274,9 +275,10 @@ export class SudokuSolver {
 
           return {
             type: 'hidden_single',
+            unitLabel: unit.name,
             cell: { row: r, col: c },
             value: v,
-            explanation: `<strong>Hidden Single</strong> in ${unit.name}: The number <strong>${v}</strong> can only go in R${r + 1}C${c + 1}. All other empty cells in this ${unit.type} are blocked${blockInfo}.`,
+            explanation: L(`<strong>Hidden Single</strong> in ${unit.name}: The number <strong>${v}</strong> can only go in ${cellName(r + 1, c + 1)}. All other empty cells in this ${unit.type} are blocked${blockInfo}.`, `${unit.name} içinde <strong>Gizli Tekli</strong>: <strong>${v}</strong> rakamı yalnızca ${cellName(r + 1, c + 1)} hücresine gelebilir. ${unitHere(unit.type)} diğer boş hücreler engelli${blockInfo}.`),
             highlights,
           };
         }
@@ -316,14 +318,14 @@ export class SudokuSolver {
               const highlights = cells.map(([r, c]) => ({ row: r, col: c, color: 'primary' }));
               eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
 
-              const elimDesc = eliminations.map(e => `R${e.row + 1}C${e.col + 1}`).join(', ');
+              const elimDesc = eliminations.map(e => `${cellName(e.row + 1, e.col + 1)}`).join(', ');
               return {
                 type: 'pointing_pair',
                 cell: null,
                 value: null,
                 eliminationValue: v,
                 eliminations,
-                explanation: `<strong>Pointing Pair</strong> in Box ${boxR * 3 + boxC + 1}: The digit <strong>${v}</strong> can only appear in Row ${row + 1} within this box (at ${cells.map(([r, c]) => `R${r + 1}C${c + 1}`).join(', ')}). Therefore, <strong>${v}</strong> is eliminated from ${elimDesc} in the same row.`,
+                explanation: L(`<strong>Pointing Pair</strong> in Box ${boxR * 3 + boxC + 1}: The digit <strong>${v}</strong> can only appear in Row ${row + 1} within this box (at ${cells.map(([r, c]) => `${cellName(r + 1, c + 1)}`).join(', ')}). Therefore, <strong>${v}</strong> is eliminated from ${elimDesc} in the same row.`, `${boxR * 3 + boxC + 1}. kutuda <strong>Yönlendiren Çift</strong>: <strong>${v}</strong> rakamı bu kutuda yalnızca ${row + 1}. satırda olabilir (${cells.map(([r, c]) => `${cellName(r + 1, c + 1)}`).join(', ')}). Bu yüzden <strong>${v}</strong>, aynı satırdaki ${elimDesc} hücrelerinden elenir.`),
                 highlights,
               };
             }
@@ -344,14 +346,14 @@ export class SudokuSolver {
               const highlights = cells.map(([r, c]) => ({ row: r, col: c, color: 'primary' }));
               eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
 
-              const elimDesc = eliminations.map(e => `R${e.row + 1}C${e.col + 1}`).join(', ');
+              const elimDesc = eliminations.map(e => `${cellName(e.row + 1, e.col + 1)}`).join(', ');
               return {
                 type: 'pointing_pair',
                 cell: null,
                 value: null,
                 eliminationValue: v,
                 eliminations,
-                explanation: `<strong>Pointing Pair</strong> in Box ${boxR * 3 + boxC + 1}: The digit <strong>${v}</strong> can only appear in Column ${col + 1} within this box (at ${cells.map(([r, c]) => `R${r + 1}C${c + 1}`).join(', ')}). Therefore, <strong>${v}</strong> is eliminated from ${elimDesc} in the same column.`,
+                explanation: L(`<strong>Pointing Pair</strong> in Box ${boxR * 3 + boxC + 1}: The digit <strong>${v}</strong> can only appear in Column ${col + 1} within this box (at ${cells.map(([r, c]) => `${cellName(r + 1, c + 1)}`).join(', ')}). Therefore, <strong>${v}</strong> is eliminated from ${elimDesc} in the same column.`, `${boxR * 3 + boxC + 1}. kutuda <strong>Yönlendiren Çift</strong>: <strong>${v}</strong> rakamı bu kutuda yalnızca ${col + 1}. sütunda olabilir (${cells.map(([r, c]) => `${cellName(r + 1, c + 1)}`).join(', ')}). Bu yüzden <strong>${v}</strong>, aynı sütundaki ${elimDesc} hücrelerinden elenir.`),
                 highlights,
               };
             }
@@ -384,13 +386,13 @@ export class SudokuSolver {
           const highlights = [{ row: r1, col: c1, color: 'primary' }, { row: r2, col: c2, color: 'primary' }];
           const elimCells = new Set();
           for (const e of eliminations) {
-            elimCells.add(`R${e.row + 1}C${e.col + 1}`);
+            elimCells.add(`${cellName(e.row + 1, e.col + 1)}`);
             if (!highlights.some(h => h.row === e.row && h.col === e.col))
               highlights.push({ row: e.row, col: e.col, color: 'warning' });
           }
           return {
             type: 'naked_pair', cell: null, value: null, eliminationValue: vals, eliminations,
-            explanation: `<strong>Naked Pair</strong> in ${unit.name}: R${r1 + 1}C${c1 + 1} and R${r2 + 1}C${c2 + 1} both contain only {${vals.join(', ')}}. These digits are eliminated from ${[...elimCells].join(', ')}.`,
+            explanation: L(`<strong>Naked Pair</strong> in ${unit.name}: ${cellName(r1 + 1, c1 + 1)} and ${cellName(r2 + 1, c2 + 1)} both contain only {${vals.join(', ')}}. These digits are eliminated from ${[...elimCells].join(', ')}.`, `${unit.name} içinde <strong>Açık Çift</strong>: ${cellName(r1 + 1, c1 + 1)} ve ${cellName(r2 + 1, c2 + 1)} hücrelerinde yalnızca {${vals.join(', ')}} var. Bu rakamlar ${[...elimCells].join(', ')} hücrelerinden elenir.`),
             highlights,
           };
         }
@@ -421,7 +423,7 @@ export class SudokuSolver {
           if (eliminations.length === 0) continue;
           return {
             type: 'hidden_pair', cell: null, value: null, eliminationValue: [v1, v2], eliminations,
-            explanation: `<strong>Hidden Pair</strong> in ${unit.name}: {${v1}, ${v2}} only appear in R${r1 + 1}C${c1 + 1} and R${r2 + 1}C${c2 + 1}. Other candidates removed from these cells.`,
+            explanation: L(`<strong>Hidden Pair</strong> in ${unit.name}: {${v1}, ${v2}} only appear in ${cellName(r1 + 1, c1 + 1)} and ${cellName(r2 + 1, c2 + 1)}. Other candidates removed from these cells.`, `${unit.name} içinde <strong>Gizli Çift</strong>: {${v1}, ${v2}} yalnızca ${cellName(r1 + 1, c1 + 1)} ve ${cellName(r2 + 1, c2 + 1)} hücrelerinde olabilir. Bu hücrelerdeki diğer adaylar silinir.`),
             highlights: [{ row: r1, col: c1, color: 'primary' }, { row: r2, col: c2, color: 'primary' }],
           };
         }
@@ -455,7 +457,7 @@ export class SudokuSolver {
               eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
               return {
                 type: 'box_line_reduction', cell: null, value: null, eliminationValue: v, eliminations,
-                explanation: `<strong>Box/Line Reduction</strong>: In Row ${line + 1}, digit <strong>${v}</strong> is confined to Box ${Math.floor(line / 3) * 3 + boxC + 1}. Eliminated from other box cells.`,
+                explanation: L(`<strong>Box/Line Reduction</strong>: In Row ${line + 1}, digit <strong>${v}</strong> is confined to Box ${Math.floor(line / 3) * 3 + boxC + 1}. Eliminated from other box cells.`, `<strong>Kutu/Satır Eleme</strong>: ${line + 1}. satırda <strong>${v}</strong> rakamı yalnızca ${Math.floor(line / 3) * 3 + boxC + 1}. kutuda olabilir. Kutunun diğer hücrelerinden elenir.`),
                 highlights,
               };
             }
@@ -482,7 +484,7 @@ export class SudokuSolver {
               eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
               return {
                 type: 'box_line_reduction', cell: null, value: null, eliminationValue: v, eliminations,
-                explanation: `<strong>Box/Line Reduction</strong>: In Column ${line + 1}, digit <strong>${v}</strong> is confined to Box ${boxR * 3 + Math.floor(line / 3) + 1}. Eliminated from other box cells.`,
+                explanation: L(`<strong>Box/Line Reduction</strong>: In Column ${line + 1}, digit <strong>${v}</strong> is confined to Box ${boxR * 3 + Math.floor(line / 3) + 1}. Eliminated from other box cells.`, `<strong>Kutu/Satır Eleme</strong>: ${line + 1}. sütunda <strong>${v}</strong> rakamı yalnızca ${boxR * 3 + Math.floor(line / 3) + 1}. kutuda olabilir. Kutunun diğer hücrelerinden elenir.`),
                 highlights,
               };
             }
@@ -518,13 +520,13 @@ export class SudokuSolver {
             const highlights = [{ row: r1, col: c1, color: 'primary' }, { row: r2, col: c2, color: 'primary' }, { row: r3, col: c3, color: 'primary' }];
             const elimCells = new Set();
             for (const e of eliminations) {
-              elimCells.add(`R${e.row + 1}C${e.col + 1}`);
+              elimCells.add(`${cellName(e.row + 1, e.col + 1)}`);
               if (!highlights.some(h => h.row === e.row && h.col === e.col))
                 highlights.push({ row: e.row, col: e.col, color: 'warning' });
             }
             return {
               type: 'naked_triple', cell: null, value: null, eliminationValue: vals, eliminations,
-              explanation: `<strong>Naked Triple</strong> in ${unit.name}: R${r1 + 1}C${c1 + 1}, R${r2 + 1}C${c2 + 1}, R${r3 + 1}C${c3 + 1} contain only {${vals.join(', ')}}. Eliminated from ${[...elimCells].join(', ')}.`,
+              explanation: L(`<strong>Naked Triple</strong> in ${unit.name}: ${cellName(r1 + 1, c1 + 1)}, ${cellName(r2 + 1, c2 + 1)}, ${cellName(r3 + 1, c3 + 1)} contain only {${vals.join(', ')}}. Eliminated from ${[...elimCells].join(', ')}.`, `${unit.name} içinde <strong>Açık Üçlü</strong>: ${cellName(r1 + 1, c1 + 1)}, ${cellName(r2 + 1, c2 + 1)}, ${cellName(r3 + 1, c3 + 1)} hücrelerinde yalnızca {${vals.join(', ')}} var. Bu rakamlar ${[...elimCells].join(', ')} hücrelerinden elenir.`),
               highlights,
             };
           }
@@ -574,14 +576,14 @@ export class SudokuSolver {
         const highlights = combo.map(([r, c]) => ({ row: r, col: c, color: 'primary' }));
         const elimCells = new Set();
         for (const e of eliminations) {
-          elimCells.add(`R${e.row + 1}C${e.col + 1}`);
+          elimCells.add(`${cellName(e.row + 1, e.col + 1)}`);
           if (!highlights.some(h => h.row === e.row && h.col === e.col)) {
             highlights.push({ row: e.row, col: e.col, color: 'warning' });
           }
         }
         return {
           type, cell: null, value: null, eliminationValue: vals, eliminations,
-          explanation: `<strong>${label}</strong> in ${unit.name}: ${this._formatCells(combo)} contain only {${vals.join(', ')}}. These digits are eliminated from ${[...elimCells].join(', ')}.`,
+          explanation: L(`<strong>${tech(label)}</strong> in ${unit.name}: ${this._formatCells(combo)} contain only {${vals.join(', ')}}. These digits are eliminated from ${[...elimCells].join(', ')}.`, `${unit.name} içinde <strong>${tech(label)}</strong>: ${this._formatCells(combo)} hücrelerinde yalnızca {${vals.join(', ')}} var. Bu rakamlar ${[...elimCells].join(', ')} hücrelerinden elenir.`),
           highlights,
         };
       }
@@ -612,7 +614,7 @@ export class SudokuSolver {
         const highlights = cells.map(([r, c]) => ({ row: r, col: c, color: 'primary' }));
         return {
           type, cell: null, value: null, eliminationValue: vals, eliminations,
-          explanation: `<strong>${label}</strong> in ${unit.name}: {${vals.join(', ')}} can only appear in ${this._formatCells(cells)}. Other candidates are removed from those cells.`,
+          explanation: L(`<strong>${tech(label)}</strong> in ${unit.name}: {${vals.join(', ')}} can only appear in ${this._formatCells(cells)}. Other candidates are removed from those cells.`, `${unit.name} içinde <strong>${tech(label)}</strong>: {${vals.join(', ')}} yalnızca ${this._formatCells(cells)} hücrelerinde olabilir. Bu hücrelerdeki diğer adaylar silinir.`),
           highlights,
         };
       }
@@ -650,7 +652,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'x_wing', cell: null, value: null, eliminationValue: v, eliminations,
-              explanation: `<strong>X-Wing</strong> on digit <strong>${v}</strong>: Rows ${r1 + 1} and ${r2 + 1} have ${v} only in columns ${c1 + 1} and ${c2 + 1}. Eliminated from other cells in those columns.`,
+              explanation: L(`<strong>X-Wing</strong> on digit <strong>${v}</strong>: Rows ${r1 + 1} and ${r2 + 1} have ${v} only in columns ${c1 + 1} and ${c2 + 1}. Eliminated from other cells in those columns.`, `<strong>${v}</strong> rakamında <strong>X-Wing</strong>: ${r1 + 1}. ve ${r2 + 1}. satırlarda ${v} yalnızca ${c1 + 1}. ve ${c2 + 1}. sütunlarda olabilir. Bu sütunlardaki diğer hücrelerden elenir.`),
               highlights,
             };
           }
@@ -684,7 +686,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'x_wing', cell: null, value: null, eliminationValue: v, eliminations,
-              explanation: `<strong>X-Wing</strong> on digit <strong>${v}</strong>: Columns ${c1 + 1} and ${c2 + 1} have ${v} only in rows ${r1 + 1} and ${r2 + 1}. Eliminated from other cells in those rows.`,
+              explanation: L(`<strong>X-Wing</strong> on digit <strong>${v}</strong>: Columns ${c1 + 1} and ${c2 + 1} have ${v} only in rows ${r1 + 1} and ${r2 + 1}. Eliminated from other cells in those rows.`, `<strong>${v}</strong> rakamında <strong>X-Wing</strong>: ${c1 + 1}. ve ${c2 + 1}. sütunlarda ${v} yalnızca ${r1 + 1}. ve ${r2 + 1}. satırlarda olabilir. Bu satırlardaki diğer hücrelerden elenir.`),
               highlights,
             };
           }
@@ -738,7 +740,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'xy_wing', cell: null, value: null, eliminationValue: z, eliminations,
-              explanation: `<strong>XY-Wing</strong>: Pivot R${r + 1}C${c + 1} {${x},${y}} with wings R${r1 + 1}C${c1 + 1} and R${r2 + 1}C${c2 + 1}. Digit <strong>${z}</strong> eliminated from cells seeing both wings.`,
+              explanation: L(`<strong>XY-Wing</strong>: Pivot ${cellName(r + 1, c + 1)} {${x},${y}} with wings ${cellName(r1 + 1, c1 + 1)} and ${cellName(r2 + 1, c2 + 1)}. Digit <strong>${z}</strong> eliminated from cells seeing both wings.`, `<strong>XY-Wing</strong>: Merkez ${cellName(r + 1, c + 1)} {${x},${y}}, kanatlar ${cellName(r1 + 1, c1 + 1)} ve ${cellName(r2 + 1, c2 + 1)}. <strong>${z}</strong> rakamı iki kanadı da gören hücrelerden elenir.`),
               highlights,
             };
           }
@@ -829,7 +831,7 @@ export class SudokuSolver {
 
       return {
         type, cell: null, value: null, eliminationValue: v, eliminations,
-        explanation: `<strong>${label}</strong> on digit <strong>${v}</strong>: ${baseLabel} ${baseNums} contain ${v} only in ${coverLabel} ${coverNums}. Eliminated from other cells in those ${coverLabel}.`,
+        explanation: L(`<strong>${tech(label)}</strong> on digit <strong>${v}</strong>: ${baseLabel} ${baseNums} contain ${v} only in ${coverLabel} ${coverNums}. Eliminated from other cells in those ${coverLabel}.`, `<strong>${v}</strong> rakamında <strong>${tech(label)}</strong>: ${orientation === 'row' ? 'Satır' : 'Sütun'} ${baseNums} içinde ${v} yalnızca ${orientation === 'row' ? 'sütun' : 'satır'} ${coverNums} üzerinde. O ${orientation === 'row' ? 'sütunlardaki' : 'satırlardaki'} diğer hücrelerden elenir.`),
         highlights,
       };
     }
@@ -880,7 +882,7 @@ export class SudokuSolver {
           eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
           return {
             type: 'skyscraper', cell: null, value: null, eliminationValue: v, eliminations,
-            explanation: `<strong>Skyscraper</strong> on digit <strong>${v}</strong>: Rows ${r1.row + 1} and ${r2.row + 1} form a skyscraper linked at column ${sharedCol + 1}. Digit ${v} eliminated from cells seeing both endpoints.`,
+            explanation: L(`<strong>Skyscraper</strong> on digit <strong>${v}</strong>: Rows ${r1.row + 1} and ${r2.row + 1} form a skyscraper linked at column ${sharedCol + 1}. Digit ${v} eliminated from cells seeing both endpoints.`, `<strong>${v}</strong> rakamında <strong>Gökdelen</strong>: ${r1.row + 1}. ve ${r2.row + 1}. satırlar ${sharedCol + 1}. sütunda bağlanıyor. ${v}, iki ucu da gören hücrelerden elenir.`),
             highlights,
           };
         }
@@ -924,7 +926,7 @@ export class SudokuSolver {
           eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
           return {
             type: 'skyscraper', cell: null, value: null, eliminationValue: v, eliminations,
-            explanation: `<strong>Skyscraper</strong> on digit <strong>${v}</strong>: Columns ${c1.col + 1} and ${c2.col + 1} form a skyscraper linked at row ${sharedRow + 1}. Digit ${v} eliminated from cells seeing both endpoints.`,
+            explanation: L(`<strong>Skyscraper</strong> on digit <strong>${v}</strong>: Columns ${c1.col + 1} and ${c2.col + 1} form a skyscraper linked at row ${sharedRow + 1}. Digit ${v} eliminated from cells seeing both endpoints.`, `<strong>${v}</strong> rakamında <strong>Gökdelen</strong>: ${c1.col + 1}. ve ${c2.col + 1}. sütunlar ${sharedRow + 1}. satırda bağlanıyor. ${v}, iki ucu da gören hücrelerden elenir.`),
             highlights,
           };
         }
@@ -979,7 +981,7 @@ export class SudokuSolver {
                   ];
                   return {
                     type: 'two_string_kite', cell: null, value: null, eliminationValue: v, eliminations,
-                    explanation: `<strong>Two-String Kite</strong> on digit <strong>${v}</strong>: Row ${rp.row + 1} and Column ${cp.col + 1} are linked through Box. Digit ${v} eliminated from R${targetR + 1}C${targetC + 1}.`,
+                    explanation: L(`<strong>Two-String Kite</strong> on digit <strong>${v}</strong>: Row ${rp.row + 1} and Column ${cp.col + 1} are linked through Box. Digit ${v} eliminated from ${cellName(targetR + 1, targetC + 1)}.`, `<strong>${v}</strong> rakamında <strong>İki İpli Uçurtma</strong>: ${rp.row + 1}. satır ve ${cp.col + 1}. sütun bir kutu üzerinden bağlanıyor. ${v}, ${cellName(targetR + 1, targetC + 1)} hücresinden elenir.`),
                     highlights,
                   };
                 }
@@ -1032,7 +1034,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'xyz_wing', cell: null, value: null, eliminationValue: z, eliminations,
-              explanation: `<strong>XYZ-Wing</strong>: Pivot R${r + 1}C${c + 1} {${pivotVals.join(',')}} with wings. Digit <strong>${z}</strong> eliminated from cells seeing all three.`,
+              explanation: L(`<strong>XYZ-Wing</strong>: Pivot ${cellName(r + 1, c + 1)} {${pivotVals.join(',')}} with wings. Digit <strong>${z}</strong> eliminated from cells seeing all three.`, `<strong>XYZ-Wing</strong>: Merkez ${cellName(r + 1, c + 1)} {${pivotVals.join(',')}} ve kanatları. <strong>${z}</strong> rakamı üçünü de gören hücrelerden elenir.`),
               highlights,
             };
           }
@@ -1090,7 +1092,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'w_wing', cell: null, value: null, eliminationValue: otherVal, eliminations,
-              explanation: `<strong>W-Wing</strong>: Cells R${r1 + 1}C${c1 + 1} and R${r2 + 1}C${c2 + 1} {${v1.join(',')}} linked by strong link on ${linkVal}. Digit <strong>${otherVal}</strong> eliminated.`,
+              explanation: L(`<strong>W-Wing</strong>: Cells ${cellName(r1 + 1, c1 + 1)} and ${cellName(r2 + 1, c2 + 1)} {${v1.join(',')}} linked by strong link on ${linkVal}. Digit <strong>${otherVal}</strong> eliminated.`, `<strong>W-Wing</strong>: ${cellName(r1 + 1, c1 + 1)} ve ${cellName(r2 + 1, c2 + 1)} {${v1.join(',')}} hücreleri ${linkVal} üzerinden güçlü bağla bağlı. <strong>${otherVal}</strong> elenir.`),
               highlights,
             };
           }
@@ -1155,7 +1157,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'simple_coloring', cell: null, value: null, eliminationValue: v, eliminations,
-              explanation: `<strong>Simple Coloring</strong> on digit <strong>${v}</strong>: One color group has two cells in the same unit — contradiction. Digit ${v} eliminated from that color group.`,
+              explanation: L(`<strong>Simple Coloring</strong> on digit <strong>${v}</strong>: One color group has two cells in the same unit — contradiction. Digit ${v} eliminated from that color group.`, `<strong>${v}</strong> rakamında <strong>Basit Boyama</strong>: Bir renk grubunda aynı birimde iki hücre var, bu bir çelişki. ${v} o renk grubundan elenir.`),
               highlights,
             };
           }
@@ -1181,7 +1183,7 @@ export class SudokuSolver {
             eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
             return {
               type: 'simple_coloring', cell: null, value: null, eliminationValue: v, eliminations,
-              explanation: `<strong>Simple Coloring</strong> on digit <strong>${v}</strong>: Cells seeing both color groups cannot contain ${v}.`,
+              explanation: L(`<strong>Simple Coloring</strong> on digit <strong>${v}</strong>: Cells seeing both color groups cannot contain ${v}.`, `<strong>${v}</strong> rakamında <strong>Basit Boyama</strong>: İki renk grubunu da gören hücrelerde ${v} olamaz.`),
               highlights,
             };
           }
@@ -1231,7 +1233,7 @@ export class SudokuSolver {
                 eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
                 return {
                   type: 'empty_rectangle', cell: null, value: null, eliminationValue: v, eliminations,
-                  explanation: `<strong>Empty Rectangle</strong> on digit <strong>${v}</strong>: Box ${br * 3 + bc + 1} forms an ER linked through Row ${erRow + 1}. Digit ${v} eliminated.`,
+                  explanation: L(`<strong>Empty Rectangle</strong> on digit <strong>${v}</strong>: Box ${br * 3 + bc + 1} forms an ER linked through Row ${erRow + 1}. Digit ${v} eliminated.`, `<strong>${v}</strong> rakamında <strong>Boş Dikdörtgen</strong>: ${br * 3 + bc + 1}. kutu ${erRow + 1}. satır üzerinden bağlanıyor. ${v} elenir.`),
                   highlights,
                 };
               }
@@ -1260,7 +1262,7 @@ export class SudokuSolver {
                 eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
                 return {
                   type: 'empty_rectangle', cell: null, value: null, eliminationValue: v, eliminations,
-                  explanation: `<strong>Empty Rectangle</strong> on digit <strong>${v}</strong>: Box ${br * 3 + bc + 1} forms an ER linked through Column ${erCol + 1}. Digit ${v} eliminated.`,
+                  explanation: L(`<strong>Empty Rectangle</strong> on digit <strong>${v}</strong>: Box ${br * 3 + bc + 1} forms an ER linked through Column ${erCol + 1}. Digit ${v} eliminated.`, `<strong>${v}</strong> rakamında <strong>Boş Dikdörtgen</strong>: ${br * 3 + bc + 1}. kutu ${erCol + 1}. sütun üzerinden bağlanıyor. ${v} elenir.`),
                   highlights,
                 };
               }
@@ -1316,7 +1318,7 @@ export class SudokuSolver {
                 eliminations.forEach(e => { const k = `${e.row},${e.col}`; if (!seen.has(k)) { seen.add(k); highlights.push({ row: e.row, col: e.col, color: 'warning' }); } });
                 return {
                   type: 'remote_pairs', cell: null, value: null, eliminationValue: [a, b], eliminations,
-                  explanation: `<strong>Remote Pairs</strong>: Chain of {${a},${b}} pairs from R${sr + 1}C${sc + 1} to R${nr + 1}C${nc + 1}. Digits ${a},${b} eliminated from cells seeing both endpoints.`,
+                  explanation: L(`<strong>Remote Pairs</strong>: Chain of {${a},${b}} pairs from ${cellName(sr + 1, sc + 1)} to ${cellName(nr + 1, nc + 1)}. Digits ${a},${b} eliminated from cells seeing both endpoints.`, `<strong>Uzak Çiftler</strong>: ${cellName(sr + 1, sc + 1)} ile ${cellName(nr + 1, nc + 1)} arasında {${a},${b}} çiftlerinden bir zincir var. ${a},${b} iki ucu da gören hücrelerden elenir.`),
                   highlights,
                 };
               }
@@ -1370,7 +1372,7 @@ export class SudokuSolver {
                 eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
                 return {
                   type: 'xy_chain', cell: null, value: null, eliminationValue: startVal, eliminations,
-                  explanation: `<strong>XY-Chain</strong>: Chain of ${newPath.length} bi-value cells from R${sr + 1}C${sc + 1} to R${nr + 1}C${nc + 1}. Both ends can be <strong>${startVal}</strong>, so it's eliminated from cells seeing both.`,
+                  explanation: L(`<strong>XY-Chain</strong>: Chain of ${newPath.length} bi-value cells from ${cellName(sr + 1, sc + 1)} to ${cellName(nr + 1, nc + 1)}. Both ends can be <strong>${startVal}</strong>, so it's eliminated from cells seeing both.`, `<strong>XY Zinciri</strong>: ${cellName(sr + 1, sc + 1)} ile ${cellName(nr + 1, nc + 1)} arasında ${newPath.length} hücrelik bir zincir var. İki uç da <strong>${startVal}</strong> olabilir; bu yüzden iki ucu da gören hücrelerden elenir.`),
                   highlights,
                 };
               }
@@ -1437,7 +1439,7 @@ export class SudokuSolver {
           }));
           return {
             type: 'unique_rectangle', cell: null, value: null, eliminationValue: pair, eliminations,
-            explanation: `<strong>Unique Rectangle</strong> (Type 1): Cells ${allCorners.map(([r, c]) => 'R' + (r + 1) + 'C' + (c + 1)).join(', ')} form a deadly pattern with {${pair.join(',')}}. To avoid multiple solutions, ${pair.join(',')} eliminated from R${er + 1}C${ec + 1}.`,
+            explanation: L(`<strong>Unique Rectangle</strong> (Type 1): Cells ${allCorners.map(([r, c]) => cellName(r + 1, c + 1)).join(', ')} form a deadly pattern with {${pair.join(',')}}. To avoid multiple solutions, ${pair.join(',')} eliminated from ${cellName(er + 1, ec + 1)}.`, `<strong>Tekil Dikdörtgen</strong> (Tip 1): ${allCorners.map(([r, c]) => cellName(r + 1, c + 1)).join(', ')} hücreleri {${pair.join(',')}} ile ölümcül bir desen oluşturuyor. Birden fazla çözüm olmaması için ${pair.join(',')}, ${cellName(er + 1, ec + 1)} hücresinden elenir.`),
             highlights,
           };
         }
@@ -1503,7 +1505,7 @@ export class SudokuSolver {
                 eliminations.forEach(e => highlights.push({ row: e.row, col: e.col, color: 'warning' }));
                 return {
                   type: 'x_chain', cell: null, value: null, eliminationValue: v, eliminations,
-                  explanation: `<strong>X-Chain</strong> on digit <strong>${v}</strong>: Chain of strong links connects R${sr + 1}C${sc + 1} to R${er + 1}C${ec + 1}. Digit ${v} eliminated from cells seeing both endpoints.`,
+                  explanation: L(`<strong>X-Chain</strong> on digit <strong>${v}</strong>: Chain of strong links connects ${cellName(sr + 1, sc + 1)} to ${cellName(er + 1, ec + 1)}. Digit ${v} eliminated from cells seeing both endpoints.`, `<strong>${v}</strong> rakamında <strong>X Zinciri</strong>: Güçlü bağlardan oluşan bir zincir ${cellName(sr + 1, sc + 1)} ile ${cellName(er + 1, ec + 1)} hücrelerini bağlıyor. ${v}, iki ucu da gören hücrelerden elenir.`),
                   highlights,
                 };
               }
@@ -1539,7 +1541,7 @@ export class SudokuSolver {
             if (result1[rr][cc] !== 0 && result1[rr][cc] === result2[rr][cc]) {
               return {
                 type: 'forcing_chain', cell: { row: rr, col: cc }, value: result1[rr][cc],
-                explanation: `<strong>Forcing Chain</strong>: Whether R${r + 1}C${c + 1} is ${v1} or ${v2}, R${rr + 1}C${cc + 1} must be <strong>${result1[rr][cc]}</strong>.`,
+                explanation: L(`<strong>Forcing Chain</strong>: Whether ${cellName(r + 1, c + 1)} is ${v1} or ${v2}, ${cellName(rr + 1, cc + 1)} must be <strong>${result1[rr][cc]}</strong>.`, `<strong>Zorlayıcı Zincir</strong>: ${cellName(r + 1, c + 1)} ister ${v1} ister ${v2} olsun, ${cellName(rr + 1, cc + 1)} hücresi <strong>${result1[rr][cc]}</strong> olmak zorunda.`),
                 highlights: [
                   { row: r, col: c, color: 'info' },
                   { row: rr, col: cc, color: 'success' },
@@ -1618,7 +1620,7 @@ export class SudokuSolver {
       if (remaining.length === 1) {
         return {
           type: 'search_proof', cell: { row: bestR, col: bestC }, value: remaining[0],
-          explanation: `<strong>Proof by Contradiction</strong>: At R${bestR + 1}C${bestC + 1}, trying ${eliminated.join(', ')} each leads to a contradiction. The only valid digit is <strong>${remaining[0]}</strong>.`,
+          explanation: L(`<strong>Proof by Contradiction</strong>: At ${cellName(bestR + 1, bestC + 1)}, trying ${eliminated.join(', ')} each leads to a contradiction. The only valid digit is <strong>${remaining[0]}</strong>.`, `<strong>Çelişkiyle Eleme</strong>: ${cellName(bestR + 1, bestC + 1)} hücresinde ${eliminated.join(', ')} denendiğinde her biri çelişkiye yol açıyor. Geçerli tek rakam <strong>${remaining[0]}</strong>.`),
           highlights: [{ row: bestR, col: bestC, color: 'success' }],
         };
       }
@@ -1627,7 +1629,7 @@ export class SudokuSolver {
       const eliminations = eliminated.map(val => ({ row: bestR, col: bestC, val }));
       return {
         type: 'search_proof', cell: null, value: null, eliminationValue: eliminated, eliminations,
-        explanation: `<strong>Proof by Contradiction</strong>: At R${bestR + 1}C${bestC + 1}, ${eliminated.length > 1 ? 'digits ' + eliminated.join(', ') + ' each lead' : 'digit ' + eliminated[0] + ' leads'} to a contradiction and can be eliminated.`,
+        explanation: L(`<strong>Proof by Contradiction</strong>: At ${cellName(bestR + 1, bestC + 1)}, ${eliminated.length > 1 ? 'digits ' + eliminated.join(', ') + ' each lead' : 'digit ' + eliminated[0] + ' leads'} to a contradiction and can be eliminated.`, `<strong>Çelişkiyle Eleme</strong>: ${cellName(bestR + 1, bestC + 1)} hücresinde ${eliminated.join(', ')} çelişkiye yol açıyor ve elenebilir.`),
         highlights: [{ row: bestR, col: bestC, color: 'warning' }],
       };
     }
@@ -1766,7 +1768,7 @@ export class SudokuSolver {
     for (let r = 0; r < 9; r++) {
       const cells = [];
       for (let c = 0; c < 9; c++) cells.push([r, c]);
-      units.push({ type: 'row', name: `Row ${r + 1}`, cells });
+      units.push({ type: 'row', num: r + 1, get name() { return unitName('row', this.num); }, cells });
     }
     return units;
   }
@@ -1776,7 +1778,7 @@ export class SudokuSolver {
     for (let c = 0; c < 9; c++) {
       const cells = [];
       for (let r = 0; r < 9; r++) cells.push([r, c]);
-      units.push({ type: 'column', name: `Column ${c + 1}`, cells });
+      units.push({ type: 'column', num: c + 1, get name() { return unitName('column', this.num); }, cells });
     }
     return units;
   }
@@ -1789,7 +1791,7 @@ export class SudokuSolver {
         for (let r = br * 3; r < br * 3 + 3; r++)
           for (let c = bc * 3; c < bc * 3 + 3; c++)
             cells.push([r, c]);
-        units.push({ type: 'box', name: `Box ${br * 3 + bc + 1}`, cells });
+        units.push({ type: 'box', num: br * 3 + bc + 1, get name() { return unitName('box', this.num); }, cells });
       }
     }
     return units;
@@ -1830,6 +1832,6 @@ export class SudokuSolver {
   }
 
   _formatCells(cells) {
-    return cells.map(([r, c]) => `R${r + 1}C${c + 1}`).join(', ');
+    return cells.map(([r, c]) => `${cellName(r + 1, c + 1)}`).join(', ');
   }
 }
