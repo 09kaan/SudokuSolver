@@ -8,6 +8,10 @@ import { CandidateManager } from './candidates.js';
 import { ImageProcessor } from './imageProcessor.js';
 import { OCREngine } from './ocrEngine.js';
 import { PuzzleLibrary } from './puzzles.js';
+import {
+  DIFFICULTIES, saveGame, loadGame, clearGame, loadStats, recordStart, recordWin,
+  currentStreak, formatTime, localDay, dayDistance,
+} from './storage.js';
 
 class App {
   constructor() {
@@ -31,12 +35,17 @@ class App {
     this.timerSeconds = 0;
     this.notesMode = false;
     this.userNotes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    this.difficulty = null;
+    this.isDaily = false;
+    this.gameDay = null;
+    this.gameFinished = false;
 
     // Track player moves for undo
     this.gridUI.onCellChange = (r, c, val, oldVal) => this._onPlayerMove(r, c, val, oldVal);
 
     this._bindEvents();
     this._updateUI();
+    this._renderHome();
   }
 
   /* ── Event Binding ──────────────────────────── */
@@ -99,6 +108,20 @@ class App {
 
     // Toast close
     document.getElementById('toast-close').addEventListener('click', () => this._hideToast());
+
+    // Saved game, daily puzzle and statistics
+    document.getElementById('btn-continue').addEventListener('click', () => this._resumeGame());
+    document.getElementById('btn-daily').addEventListener('click', () => this._startGame('medium', { daily: true }));
+    document.getElementById('btn-stats').addEventListener('click', () => this._showStats());
+    document.getElementById('stats-close').addEventListener('click', () => {
+      document.getElementById('stats-modal').classList.add('hidden');
+    });
+
+    // The OS may end the app while it is in the background; save before that can happen.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this._persist();
+    });
+    window.addEventListener('pagehide', () => this._persist());
   }
 
   /* ── Image Handling ─────────────────────────── */
@@ -359,7 +382,14 @@ class App {
       if (this.gameMode) this._updateGameBar();
       const g = this.gridUI.getGrid();
       if (this.solver.isComplete(g)) {
-        setTimeout(() => { this._showToast('🎉 Puzzle solved!', 'success'); document.getElementById('hint-panel').classList.add('hidden'); }, 500);
+        if (this.gameMode && this.solution && this._isCorrect(g)) {
+          this._finishWin();
+        } else {
+          setTimeout(() => { this._showToast('🎉 Puzzle solved!', 'success'); }, 500);
+        }
+        setTimeout(() => document.getElementById('hint-panel').classList.add('hidden'), 500);
+      } else {
+        this._persist();
       }
     }
     if (sub.applyElimination && !this._valuePlaced) {
@@ -378,6 +408,7 @@ class App {
   _confirmSolve() {
     this._hideModal();
     this.gridUI.disableEditing();
+    this._endSavedGame();
 
     const grid = this.gridUI.getGrid();
     const solved = this.solver.solveComplete(grid);
@@ -430,6 +461,8 @@ class App {
   }
 
   _newPuzzle() {
+    // Leaving the board keeps an unfinished game; the home screen offers to continue it.
+    this._persist();
     this.puzzleLoaded = false;
     this.hintHistory = [];
     this.hintIndex = -1;
@@ -447,14 +480,25 @@ class App {
     this.solution = null;
     this.undoStack = [];
     this.errorCount = 0;
+    this.difficulty = null;
+    this.isDaily = false;
+    this._renderHome();
   }
 
   /* ── Game Mode ─────────────────────────────── */
-  async _startGame(difficulty) {
-    this._showLoading('Generating puzzle...');
+  async _startGame(difficulty, { daily = false } = {}) {
+    this._showLoading(daily ? "Loading today's puzzle..." : 'Generating puzzle...');
 
     let puzzle, solution;
     let found = false;
+    const today = localDay();
+
+    if (daily) {
+      const pick = PuzzleLibrary.getDaily(dayDistance('1970-01-01', today), (p) => this.solver.canSolveLogically(p));
+      puzzle = pick.puzzle;
+      solution = pick.solution;
+      found = true;
+    }
 
     // Try API first (up to 3 attempts)
     for (let attempt = 0; attempt < 3 && !found; attempt++) {
@@ -514,19 +558,141 @@ class App {
     this.errorCount = 0;
     this.notesMode = false;
     this.userNotes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    this.difficulty = difficulty;
+    this.isDaily = daily;
+    this.gameDay = today;
+    this.gameFinished = false;
 
     this._loadPuzzle(puzzle);
     this.gridUI.enableEditing();
-
-    // Show game info
-    const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
-    const diffEl = document.getElementById('game-difficulty');
-    diffEl.textContent = labels[difficulty] || difficulty;
-    diffEl.className = 'info-value info-difficulty diff-' + difficulty;
+    this._showDifficulty();
     document.getElementById('game-errors').textContent = '0/3';
 
     this._startTimer();
     this._updateGameBar();
+    recordStart(difficulty);
+    this._persist();
+  }
+
+  _showDifficulty() {
+    const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', scanned: 'Scanned' };
+    const diffEl = document.getElementById('game-difficulty');
+    diffEl.textContent = this.isDaily ? 'Daily' : (labels[this.difficulty] || this.difficulty);
+    diffEl.className = 'info-value info-difficulty diff-' + this.difficulty;
+  }
+
+  /* ── Saved game ─────────────────────────────── */
+  _persist() {
+    if (!this.gameMode || !this.solution || this.gameFinished || !this.puzzleLoaded) return;
+    saveGame({
+      difficulty: this.difficulty,
+      isDaily: this.isDaily,
+      day: this.gameDay,
+      grid: this.gridUI.getGrid(),
+      originals: [...this.gridUI.getOriginals()],
+      solution: this.solution,
+      seconds: this.timerSeconds,
+      errors: this.errorCount,
+      notes: this.userNotes.map((row) => row.map((set) => [...set])),
+      savedAt: Date.now(),
+    });
+  }
+
+  _endSavedGame() {
+    this.gameFinished = true;
+    clearGame();
+  }
+
+  _resumeGame() {
+    const saved = loadGame();
+    if (!saved) {
+      this._showToast('The saved game could not be opened. Start a new one.', 'error');
+      this._renderHome();
+      return;
+    }
+    this.solution = saved.solution;
+    this.gameMode = true;
+    this.undoStack = [];
+    this.errorCount = saved.errors || 0;
+    this.notesMode = false;
+    this.userNotes = (saved.notes || []).length === 9
+      ? saved.notes.map((row) => row.map((list) => new Set(list)))
+      : Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    this.difficulty = saved.difficulty;
+    this.isDaily = !!saved.isDaily;
+    this.gameDay = saved.day || localDay();
+    this.gameFinished = false;
+
+    this.gridUI.loadPuzzle(saved.grid, saved.originals);
+    this.puzzleLoaded = true;
+    this.hintHistory = [];
+    this.hintIndex = -1;
+    this.solver.resetEliminations();
+    this._updateUI();
+    this._showScreen('game');
+    this.gridUI.enableEditing();
+    // Wrong entries stay marked after a restart.
+    for (let r = 0; r < 9; r++)
+      for (let c = 0; c < 9; c++)
+        if (saved.grid[r][c] !== 0 && saved.grid[r][c] !== this.solution[r][c]) this.gridUI.cells[r][c].classList.add('error-cell');
+    this.gridUI.showCandidates(this.userNotes);
+    document.getElementById('btn-candidates').classList.remove('active');
+    this._showDifficulty();
+    this._startTimer(saved.seconds || 0);
+    this._updateGameBar();
+  }
+
+  _finishWin() {
+    this._stopTimer();
+    this.gridUI.disableEditing();
+    const isNewDailyWin = this.isDaily && this.gameDay === localDay();
+    const stats = DIFFICULTIES.includes(this.difficulty)
+      ? recordWin(this.difficulty, this.timerSeconds, isNewDailyWin)
+      : null;
+    this._endSavedGame();
+    const time = formatTime(this.timerSeconds);
+    let message = `🎉 Solved in ${time}!`;
+    if (stats?.newBest) message = `🏆 New best time: ${time}!`;
+    if (isNewDailyWin) message += ` Daily streak: ${currentStreak(stats.stats)} 🔥`;
+    setTimeout(() => this._showToast(message, 'success'), 300);
+  }
+
+  /* ── Home & statistics ──────────────────────── */
+  _renderHome() {
+    const saved = loadGame();
+    const cont = document.getElementById('btn-continue');
+    if (saved) {
+      const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', scanned: 'Scanned' };
+      const name = saved.isDaily ? 'Daily puzzle' : (labels[saved.difficulty] || 'Puzzle');
+      document.getElementById('continue-detail').textContent = `${name} · ${formatTime(saved.seconds || 0)}`;
+      cont.classList.remove('hidden');
+    } else {
+      cont.classList.add('hidden');
+    }
+
+    const stats = loadStats();
+    const today = localDay();
+    const doneToday = stats.daily.lastWon === today;
+    const streak = currentStreak(stats, today);
+    document.getElementById('daily-detail').textContent = doneToday
+      ? `Solved today · ${streak} day streak 🔥`
+      : streak > 0 ? `Keep your ${streak} day streak going` : 'A new puzzle every day';
+    document.getElementById('btn-daily').classList.toggle('done', doneToday);
+  }
+
+  _showStats() {
+    const stats = loadStats();
+    const labels = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+    const rows = DIFFICULTIES.map((d) => {
+      const s = stats.byDifficulty[d];
+      const best = s.bestSeconds === null ? '—' : formatTime(s.bestSeconds);
+      return `<tr><td>${labels[d]}</td><td>${s.won}</td><td>${s.started}</td><td>${best}</td></tr>`;
+    }).join('');
+    document.getElementById('stats-table').innerHTML =
+      `<tr><th></th><th>Solved</th><th>Played</th><th>Best</th></tr>${rows}`;
+    document.getElementById('stats-streak').textContent =
+      `Daily streak: ${currentStreak(stats)} · Best: ${stats.daily.bestStreak}`;
+    document.getElementById('stats-modal').classList.remove('hidden');
   }
 
   _onPlayerMove(r, c, val, oldVal = 0) {
@@ -550,6 +716,7 @@ class App {
       // Save to undo
       this.undoStack.push({ row: r, col: c, type: 'note', val, hadNote });
       document.getElementById('btn-undo').disabled = false;
+      this._persist();
       return;
     }
 
@@ -585,6 +752,7 @@ class App {
         if (this.errorCount >= 3) {
           this._stopTimer();
           this.gridUI.disableEditing();
+          this._endSavedGame();
           this._showToast('❌ Game Over! Too many errors.', 'error');
           setTimeout(() => {
             if (confirm('Game Over! 3 errors reached.\n\nStart a new game?')) {
@@ -599,10 +767,11 @@ class App {
       const grid = this.gridUI.getGrid();
       if (this.solver.isComplete(grid)) {
         if (this.solution && this._isCorrect(grid)) {
-          this._stopTimer();
-          this._showToast('🎉 Congratulations!', 'success');
+          this._finishWin();
+          return;
         }
       }
+      this._persist();
     }
   }
 
@@ -625,7 +794,10 @@ class App {
     if (this.undoStack.length === 0) {
       document.getElementById('btn-undo').disabled = true;
     }
-    if (this.gameMode) this._updateGameBar();
+    if (this.gameMode) {
+      this._updateGameBar();
+      this._persist();
+    }
   }
 
   _checkErrors() {
@@ -684,13 +856,16 @@ class App {
   }
 
   /* ── Timer ─────────────────────────────────── */
-  _startTimer() {
+  _startTimer(fromSeconds = 0) {
     this._stopTimer();
-    this.timerSeconds = 0;
+    this.timerSeconds = fromSeconds;
     this._updateTimerDisplay();
     this.timerInterval = setInterval(() => {
+      // The clock only runs while the board is on screen.
+      if (document.visibilityState === 'hidden') return;
       this.timerSeconds++;
       this._updateTimerDisplay();
+      if (this.timerSeconds % 10 === 0) this._persist();
     }, 1000);
   }
 
@@ -734,10 +909,15 @@ class App {
         this.userNotes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
         this.gridUI.enableEditing();
 
-        document.getElementById('game-difficulty').textContent = 'Scanned';
+        this.difficulty = 'scanned';
+        this.isDaily = false;
+        this.gameDay = localDay();
+        this.gameFinished = false;
+        this._showDifficulty();
         document.getElementById('game-errors').textContent = '0/3';
         this._startTimer();
         this._updateGameBar();
+        this._persist();
         this._showToast('Puzzle confirmed! Good luck! 🎯', 'success');
       }
     } else {

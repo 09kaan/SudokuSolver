@@ -154,6 +154,22 @@ export class PuzzleLibrary {
   }
 
   /**
+   * The same puzzle for every player on a given day, picked from the local library so it works offline.
+   * @param {number} dayNumber - whole days since 1970-01-01 for the local date
+   * @param {(puzzle: number[][]) => boolean} [accept] - skips entries the hint engine cannot explain
+   */
+  static getDaily(dayNumber, accept = () => true) {
+    const pool = PUZZLES.medium;
+    for (let i = 0; i < pool.length; i++) {
+      const entry = pool[(dayNumber + i) % pool.length];
+      const puzzle = PuzzleLibrary._toGrid(entry.puzzle);
+      if (accept(puzzle)) return { puzzle, solution: PuzzleLibrary._toGrid(entry.solution) };
+    }
+    const entry = pool[dayNumber % pool.length];
+    return { puzzle: PuzzleLibrary._toGrid(entry.puzzle), solution: PuzzleLibrary._toGrid(entry.solution) };
+  }
+
+  /**
    * Get total puzzle count for a difficulty
    */
   static getCount(difficulty) {

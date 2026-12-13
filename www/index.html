@@ -39,6 +39,18 @@
     </div>
   </div>
 
+  <!-- ── Statistics ───────────────────────────── -->
+  <div id="stats-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <h3>Statistics</h3>
+      <table id="stats-table" class="stats-table"></table>
+      <p id="stats-streak" class="stats-streak"></p>
+      <div class="modal-actions">
+        <button id="stats-close" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Toast ────────────────────────────────── -->
   <div id="toast" class="toast hidden">
     <span id="toast-text"></span>
@@ -58,6 +70,26 @@
         </div>
         <h1 class="home-title">SudokuAI</h1>
         <p class="home-subtitle">Train your brain</p>
+      </div>
+
+      <!-- Saved game and daily puzzle -->
+      <div class="quick-list">
+        <button id="btn-continue" class="quick-btn quick-continue hidden">
+          <span class="quick-icon">▶</span>
+          <span class="quick-text">
+            <span class="quick-title">Continue</span>
+            <span id="continue-detail" class="quick-detail"></span>
+          </span>
+          <span class="diff-arrow">›</span>
+        </button>
+        <button id="btn-daily" class="quick-btn">
+          <span class="quick-icon">📅</span>
+          <span class="quick-text">
+            <span class="quick-title">Daily Puzzle</span>
+            <span id="daily-detail" class="quick-detail">A new puzzle every day</span>
+          </span>
+          <span class="diff-arrow">›</span>
+        </button>
       </div>
 
       <!-- Difficulty Buttons -->
@@ -95,6 +127,10 @@
             <span class="solve-icon">✏️</span>
             <span class="solve-label">Enter</span>
           </button>
+          <button id="btn-stats" class="solve-btn">
+            <span class="solve-icon">📊</span>
+            <span class="solve-label">Stats</span>
+          </button>
         </div>
         <input type="file" id="file-input" accept="image/*" style="display:none">
       </div>
@@ -103,7 +139,7 @@
         <img id="preview-img" alt="Uploaded puzzle preview">
       </div>
     </div>
-    <span class="version-label">v4.5</span>
+    <span class="version-label">v1.1</span>
   </div>
 
   <!-- ── Game Screen ──────────────────────────── -->
